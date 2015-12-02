@@ -1,0 +1,77 @@
+<?php
+
+//ini_set("display_errors","On");error_reporting(E_ALL);
+header("Content-type: text/html; charset=utf-8");
+
+
+/**
+ * @param string $listUrl 新闻列表页
+ * @return bool
+ */
+function forUrl($listUrl, $domain){
+
+    /* 获取列表页的数据 */
+    $htmlListString = downloadListPage($listUrl);
+    preg_match_all("/<(div\s+class=\"shicilist\".*?)>([\s\S]*?)<(\/div)>/", $htmlListString['data_string'], $resultList);
+
+    /* 没有匹配出内容记录日志 */
+    if($htmlListString['http_code'] != 200 || !isset($resultList[2][0])){
+        return false;
+    }
+
+    /* 获取链接地址 */
+    preg_match_all("/<(a[\s\S]*?href=\"([\s\S]*?)\".*?)>/is", $resultList[2][0], $aList);
+    if(!isset($aList[2]) || !is_array($aList[2])){
+        return false;
+    }
+
+    foreach($aList[2] as $aHref){
+        /* 判断是否是诗词页 */
+        if(stripos($aHref, 'chaxun/list') === false){
+            continue;
+        }
+
+        $htmlListString = downloadListPage($domain . $aHref);
+        preg_match_all("/<(div\s+id=\"middlediv\">[\s\S]*?<div\s+class=\"zhuti yuanjiao\".*?)>([\s\S]*?)<(div\s+class=\"listscmk\")>/", $htmlListString['data_string'], $resultList);
+        print_r($resultList);exit;
+    }
+}
+
+/**
+ * 下载页面到本地
+ * @param string $url 新闻列表页地址
+ * @return array
+ */
+function downloadListPage($url){
+    $header = array(
+        'X-FORWARDED-FOR:116.231.239.192',
+        'CLIENT-IP:47.154.255.255',
+        'Accept-Language: zh-cn',
+        'Accept-Encoding:gzip,deflate',
+        'Connection: Keep-Alive',
+        'Cache-Control: no-cache',
+        'User-Agent:Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/43.0.2357.132 Safari/537.36'
+    );
+
+    $curl = curl_init($url);
+    curl_setopt($curl,CURLOPT_HTTPHEADER, $header);
+    curl_setopt($curl, CURLOPT_RETURNTRANSFER, 1);
+    curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
+    curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 1);
+    curl_setopt($curl, CURLOPT_POST, 1); // 发送一个常规的Post请求
+    curl_setopt($curl, CURLOPT_POSTFIELDS, array()); // Post提交的数据包
+    curl_setopt($curl, CURLOPT_ENCODING, 'gzip,deflate');//解释gzip
+    curl_setopt($curl, CURLOPT_TIMEOUT, 30); // 设置超时限制防止死循环
+    curl_setopt($curl, CURLOPT_RETURNTRANSFER, 1); // 获取的信息以文件流的形式返回
+    $urlData = curl_exec($curl);
+    $httpCode = curl_getinfo($curl,CURLINFO_HTTP_CODE);
+    echo $url . '===' . $httpCode . "\n";
+    curl_close($curl);
+
+    /* 返回状态码&路径 */
+    return array(
+        'http_code' => $httpCode,
+        'data_string' => $urlData,
+    );
+}
+?>
